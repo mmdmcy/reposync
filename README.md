@@ -1,5 +1,7 @@
 # reposync
 
+> **Status: kept for reference.** [GitDCY](https://github.com/mmdmcy/gitdcy) now covers its job: with a `[hygiene]` table in its rules file, `gitdcy rules scan` and `rules check` (and its push check) remind of uncommitted changes, pulls not done, commits left unpushed past a day's end, branches left unmerged and open pull requests, in every checkout. The code stays here as it was; it gets no further work.
+
 Declarative multi-repo sync and dirty-work guard for people who keep all their
 repositories in one directory. Used by the LinuxMice fleet as the always-on
 git hygiene watchdog.
