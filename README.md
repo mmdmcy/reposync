@@ -1,79 +1,57 @@
 # reposync
 
-> **Status: kept for reference.** [GitDCY](https://github.com/mmdmcy/gitdcy) now covers its job: with a `[hygiene]` table in its rules file, `gitdcy rules scan` and `rules check` (and its push check) remind of uncommitted changes, pulls not done, commits left unpushed past a day's end, branches left unmerged and open pull requests, in every checkout. The code stays here as it was; it gets no further work.
+Dirty-work guard for a folder of Git repositories: it fetches remote refs and warns about work left uncommitted or unpushed too long.
+It never commits and never pushes.
 
-Declarative multi-repo sync and dirty-work guard for people who keep all their
-repositories in one directory. Used by the LinuxMice fleet as the always-on
-git hygiene watchdog.
+Kept for reference, no further work: [GitDCY](https://github.com/mmdmcy/gitdcy)'s `rules scan` and `rules check` with a `[hygiene]` table cover the same reminders.
 
-**It never commits. It never pushes.** reposync fetches remote refs and warns
-when local work has been uncommitted or unpushed for too long. The operator
-always decides what happens.
 
-## What it does
+## Layout
 
-- `status` — table of every repo under the configured roots: worktree state,
-  unpushed
-  commit count, age of the last local work.
-- `warn` — checks (fully offline) for work older than `stale_hours` that is
-  uncommitted or unpushed, and raises a notification. Per-repo cooldown
-  prevents nagging.
-- `sync` — `git fetch --prune origin` for every repo with a remote, throttled
-  per repo so GitHub never sees a burst. Never touches the worktree.
-- `install` — installs the script, config, and systemd user units.
+- `reposync`: The command, one Bash script.
+- `install.sh`: Copies it to `~/.local/bin`, writes a default config, installs the systemd user units.
+- `systemd/`: User units: `warn` hourly, `sync` every 6 h, `session-end` at logout.
+- `reposync.conf.example`: The config file with its defaults.
+- `tests/smoke.sh`: Offline test: clean, dirty, unpushed and remote-backed repositories, fetch throttle, notification.
 
-Timers (systemd user units):
 
-| Unit | Schedule | Runs |
-|---|---|---|
-| `reposync-warn.timer` | hourly | `reposync warn` (offline) |
-| `reposync-sync.timer` | every 6 h | `reposync sync` (throttled) |
-| `reposync-session-end.service` | at logout/shutdown | `reposync warn` |
+## Status
 
-## Install
+| Check            | Linux |
+|------------------|-------|
+| `tests/smoke.sh` | Y     |
+
+Linux with systemd user units. No root needed; everything stays under `$HOME`.
+
+
+## Use
 
 ```sh
 ./install.sh
 systemctl --user daemon-reload
 systemctl --user enable --now reposync-warn.timer reposync-sync.timer
-# optional: systemctl --user enable reposync-session-end.service
 ```
 
-Pure user-space: no root, nothing leaves `$HOME`.
+| Command | Does |
+|---------|------|
+| `reposync status` | Every repository: worktree state, unpushed commits, age of the last local change. |
+| `reposync warn` | Warns on stderr and by notification about work older than `stale_hours`. Offline; a cooldown per repository. |
+| `reposync sync` | `git fetch --prune origin` for each repository with a remote, at most once per `fetch_min_hours`. Never touches the worktree. |
+| `reposync install` | The same install as `install.sh`, from the script itself. |
 
-## Config
-
-`~/.config/reposync/config` (created by `install`):
+Config, `~/.config/reposync/config` (`REPOSYNC_CONFIG` overrides it):
 
 ```ini
 repo_root=$HOME/Documents/github
 # repo_root_append=$HOME/Documents/gitlab
-# repo_root_append=$HOME/Documents/forgejo
 stale_hours=8
 fetch_min_hours=6
 notify_cooldown_hours=24
 # notify_command=notify-send -u normal
 ```
 
-Multiple repository roots are supported: add one `repo_root_append=` line per
-extra directory (for example GitHub, GitLab, and Forgejo checkouts). Overridable
-at runtime via `REPOSYNC_CONFIG` and `REPOSYNC_STATE_ROOT` (used by the test
-suite).
+Needs Bash and Git; `notify-send` or a `notify_command` for notifications.
 
-## Design notes
-
-- **Offline guard first**: `warn` never opens a network connection, so the
-  hourly timer is safe on battery, in meetings, and in offline trains.
-- **Throttled fetch**: per-repo state file records the last fetch; repos are
-  only fetched after `fetch_min_hours`. No burst, no API abuse.
-- **Operator decides**: warnings carry the repo name, age, and cooldown state.
-  There is no auto-commit and no auto-push, by design.
-- **Failure of one repo never fails the run**: every `git` call is guarded.
-
-## Requirements
-
-- bash, git, and (optionally) `notify-send` or a `notify_command` for
-  desktop notifications.
 
 ## Test
 
@@ -81,9 +59,7 @@ suite).
 bash tests/smoke.sh
 ```
 
-The suite is fully offline and exercises clean, dirty, unpushed, and
-remote-backed repos plus the fetch throttle and notification path.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
